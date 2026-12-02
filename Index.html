@@ -357,6 +357,23 @@ const ROSTER=[
  {id:'og',name:'Original Gangster',subject:'Hindi Teacher',hp:1000,atk:20,sp:250,cd:30,color:0xff4dd2,css:'#ff4dd2',outfit:0x3d3d52,special:'stars',dialogues:['Aye beti Don','Hum hain original gangster']},
  {id:'fat',name:'Fat Mammooty',subject:'School Principal',hp:1000,atk:30,sp:500,cd:45,color:0xff5fa2,css:'#ff5fa2',outfit:0xff5fa2,special:'domain',dialogues:['Domain Expansion','Fat Flood']}
 ];
+/* ---- identity shuffle ----
+   Every time the game opens, the five role titles are dealt to a new random set of
+   characters. Only the role title moves; the name, special, stats, colours and lines
+   stay with the character. It never lands on the default line-up and never repeats the
+   previous launch. There is no setting to switch it off or go back to the default. */
+const IDENTITY_KEY='schoolShowdownIdentities';
+(function shuffleIdentities(){
+ const original=ROSTER.map(r=>r.subject),fallback=original.join('|');
+ let last=null;try{last=localStorage.getItem(IDENTITY_KEY);}catch(e){}
+ let roles,tries=0;
+ do{
+  roles=original.slice();
+  for(let i=roles.length-1;i>0;i--){const j=(Math.random()*(i+1))|0,t=roles[i];roles[i]=roles[j];roles[j]=t;}
+ }while((roles.join('|')===fallback||roles.join('|')===last)&&++tries<30);
+ ROSTER.forEach((r,i)=>{r.subject=roles[i];});
+ try{localStorage.setItem(IDENTITY_KEY,roles.join('|'));}catch(e){}
+})();
 const DIFF={easy:{think:.55,aggr:.4,block:.18,sp:.3,jump:.08},normal:{think:.32,aggr:.62,block:.38,sp:.55,jump:.12},hard:{think:.17,aggr:.85,block:.62,sp:.85,jump:.16}};
 const SETTINGS={diff:'normal',time:60,bo:3,qual:'auto',start:'cd',mirror:false,music:true,sfx:true,vol:.8,mute:false};
 try{const s=localStorage.getItem('schoolShowdown');if(s)Object.assign(SETTINGS,JSON.parse(s));}catch(e){}
