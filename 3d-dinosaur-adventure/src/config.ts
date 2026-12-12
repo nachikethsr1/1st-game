@@ -30,10 +30,10 @@ export type Expression =
   | 'relaxed' | 'curious' | 'confused' | 'surprised' | 'shocked' | 'disappointed'
   | 'excited' | 'happy' | 'worried' | 'amazed' | 'determined';
 
-export type WorldId = 'house' | 'forest' | 'desert' | 'studio' | 'dimension';
+export type WorldId = 'house' | 'forest' | 'desert' | 'studio' | 'dimension' | 'montage' | 'aircraft';
 export type GameMode = 'menu' | 'cinematic' | 'gameplay' | 'ended';
-export type MusicMood = 'none' | 'calm' | 'tension' | 'mystery' | 'build' | 'reveal' | 'stranger' | 'adventure' | 'silence';
-export type AmbienceKind = 'none' | 'street' | 'house' | 'forest' | 'dimension';
+export type MusicMood = 'none' | 'calm' | 'tension' | 'mystery' | 'build' | 'reveal' | 'stranger' | 'adventure' | 'silence' | 'montage' | 'travel' | 'wonder';
+export type AmbienceKind = 'none' | 'street' | 'house' | 'forest' | 'dimension' | 'conference' | 'aircraft' | 'desert';
 export type VoiceKind = 'hero' | 'stranger' | 'anchor';
 
 export interface QualitySettings {

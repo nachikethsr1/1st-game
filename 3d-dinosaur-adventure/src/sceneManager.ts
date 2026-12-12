@@ -8,6 +8,9 @@ const GRADES: Record<string, Grade> = {
   house: { tint: [1.03, 1.0, 0.95], sat: 1.06, vig: 1.0, bloom: 0.25, exposure: 1.0 },
   forest: { tint: [0.97, 1.03, 0.96], sat: 1.04, vig: 1.05, bloom: 0.3, exposure: 1.0 },
   dimension: { tint: [1.02, 1.01, 0.96], sat: 1.08, vig: 0.9, bloom: 0.28, exposure: 1.05 },
+  desert: { tint: [1.04, 1.0, 0.92], sat: 1.05, vig: 1.0, bloom: 0.26, exposure: 1.02 },
+  montage: { tint: [0.98, 1.0, 1.04], sat: 1.08, vig: 1.1, bloom: 0.3, exposure: 1.0 },
+  aircraft: { tint: [1.0, 1.01, 1.04], sat: 1.03, vig: 1.05, bloom: 0.24, exposure: 1.0 },
 };
 
 /** Owns the active world: swaps scenes, re-attaches pooled effects and disposes unused worlds. */

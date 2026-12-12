@@ -4,6 +4,7 @@ import type { GameWorld, QualitySettings } from './config';
 import { SkyDome, Tex, buildTerrain, buildSkyEnvironment, canvasTexture, fbm } from './environmentBuilder';
 import { Human } from './characterAnimator';
 import { DinosaurSystem } from './dinosaurSystem';
+import { addDesertCamp } from './act1Sets';
 
 /** Remote desert with the dimensional gateway — used for the news footage. */
 export class DesertWorld implements GameWorld {
@@ -32,11 +33,11 @@ export class DesertWorld implements GameWorld {
     const ringM = new THREE.MeshStandardMaterial({ color: 0x4b5258, metalness: 0.85, roughness: 0.35 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(5, 0.45, 12, 64), ringM); g.add(ring);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; const s = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.7), ringM); s.position.set(Math.cos(a) * 5, Math.sin(a) * 5, 0); s.rotation.z = a; g.add(s); }
-    this.portalMat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uTime: { value: 0 } },
+    this.portalMat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uTime: { value: 0 }, uBoost: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `varying vec2 vUv; uniform float uTime; void main(){ vec2 p=vUv-0.5; float r=length(p)*2.0; float a=atan(p.y,p.x); float s=sin(a*5.0+r*9.0-uTime*2.2)*0.5+0.5; float s2=sin(a*3.0-r*14.0+uTime*1.7)*0.5+0.5; vec3 c=mix(vec3(0.1,0.35,0.55),vec3(0.55,0.9,1.0),s*s2); c+=vec3(0.7,0.4,0.9)*pow(1.0-r,3.0)*0.8; float alpha=smoothstep(1.0,0.85,r)*(0.55+0.4*s); gl_FragColor=vec4(c*1.4,alpha); }` });
+      fragmentShader: `varying vec2 vUv; uniform float uTime; uniform float uBoost; void main(){ vec2 p=vUv-0.5; float r=length(p)*2.0; float a=atan(p.y,p.x); float s=sin(a*5.0+r*9.0-uTime*2.2)*0.5+0.5; float s2=sin(a*3.0-r*14.0+uTime*1.7)*0.5+0.5; vec3 c=mix(vec3(0.1,0.35,0.55),vec3(0.55,0.9,1.0),s*s2); c+=vec3(0.7,0.4,0.9)*pow(1.0-r,3.0)*0.8; float alpha=smoothstep(1.0,0.85,r)*(0.55+0.4*s)*uBoost; gl_FragColor=vec4(c*1.4*uBoost,alpha); }` });
     const disc = new THREE.Mesh(new THREE.CircleGeometry(4.7, 48), this.portalMat); g.add(disc); this.root.add(g);
-    const glow = new THREE.PointLight(0x8fd8ff, 80, 40, 2); glow.position.set(0, 5.2, -20); this.scene.add(glow);
+    const glow = new THREE.PointLight(0x8fd8ff, 80, 40, 2); glow.position.set(0, 5.2, -20); this.scene.add(glow); this.portalGlow = glow;
     // camp: tents and crates
     const tent = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.9 });
     [[-9, -10], [9, -9], [12, -14]].forEach(([x, z], i) => { const t = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.2, 4), tent); t.position.set(x, this.hf(x, z) + 1.1, z); t.rotation.y = Math.PI / 4 + i; t.castShadow = true; this.root.add(t); });
@@ -52,9 +53,17 @@ export class DesertWorld implements GameWorld {
     this.dinos.spawn('parasaur', new THREE.Vector3(-8, 0, -4), this.root, this.hf, { scale: 0.9, wander: 5, id: 'p2' });
     this.dinos.spawn('triceratops', new THREE.Vector3(2.2, 0, -5), this.root, this.hf, { scale: 0.8, wander: 3, id: 't1' });
     this.dinos.spawn('sauropod', new THREE.Vector3(-26, 0, -44), this.root, this.hf, { scale: 1, wander: 6, id: 's1' });
+    // expedition infrastructure: landing strip, buildings, vehicles, barriers, cables
+    addDesertCamp(this.root, (x, z) => this.hf(x, z), { stripAt: [30, 6], portalAt: [0, -22] });
     void q;
   }
   private hf: (x: number, z: number) => number;
+  private portalGlow!: THREE.PointLight;
+  /** Boost the gateway energy (1 = idle news footage, higher = active gateway). */
+  setPortalPower(v: number) {
+    this.portalMat.uniforms.uBoost.value = v;
+    this.portalGlow.intensity = 80 * v;
+  }
   getHeight(x: number, z: number) { return this.hf(x, z); }
   /** Footage shots: slow drifting cameras. */
   setShot(i: number) { this.shotIdx = i; this.shotT = 0; }

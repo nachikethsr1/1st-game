@@ -3,6 +3,7 @@ import { disposeObject, mulberry32, smoothstep } from './config';
 import type { GameWorld, QualitySettings } from './config';
 import { SkyDome, Tex, buildTerrain, buildSkyEnvironment, fbm, instanceFerns, instanceGrass, instanceRocks, instanceTrees, makeLightShafts, WIND } from './environmentBuilder';
 import type { Item } from './environmentBuilder';
+import { buildSUV } from './act1Sets';
 
 /** A sunlit forest clearing (the first summoning site). */
 export class ForestWorld implements GameWorld {
@@ -57,7 +58,14 @@ export class ForestWorld implements GameWorld {
     this.shafts.group.position.set(0, 0, 0); this.root.add(this.shafts.group);
     this.treePos.y = this.ground(this.treePos.x, this.treePos.z);
     this.root.add(instanceTrees('broad', [{ x: this.treePos.x, y: this.treePos.y, z: this.treePos.z, s: 1.1, r: 0.4 }], ts, q.shadows));
+    // the stranger's premium vehicle, parked at the clearing edge
+    this.suv = buildSUV(0x1c2126);
+    this.suv.position.set(28, this.ground(28, 11.6), 11.6);
+    this.suv.rotation.y = Math.atan2(8, 5.4);
+    this.root.add(this.suv);
   }
+  /** The stranger's parked vehicle (animated when he leaves). */
+  readonly suv: THREE.Group;
   private hf: (x: number, z: number) => number;
   ground(x: number, z: number) { return this.hf(x, z); }
   getHeight(x: number, z: number) { return this.hf(x, z); }

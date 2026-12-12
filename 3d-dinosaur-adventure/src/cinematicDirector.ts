@@ -7,6 +7,8 @@ import type { Game } from './game';
 import { HOUSE } from './houseScene';
 import { Card3D } from './activatorSystem';
 import { CARDS } from './cardSystem';
+import { SetWorld, buildConferenceRoom, buildAuctionHall, buildCabin, buildJet, buildClouds, buildAerialVista, buildPlaza, buildSUV } from './act1Sets';
+import { SkyDome } from './environmentBuilder';
 
 const SKIP = Symbol('skip');
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -113,7 +115,10 @@ export class CinematicDirector {
     this.running = true; this.elapsed = 0; this.startedAt = performance.now(); this.skipped = false; this.abort = new Promise<void>((r) => (this.abortRes = r));
     const g = this.g;
     try {
-      await this.scene1(); await this.scene2(); await this.scene3(); await this.scene4(); await this.scene5(); await this.scene6(); await this.scene7(); await this.scene8(); await this.ending();
+      await this.scene1(); await this.scene2(); await this.scene3(); await this.scene4(); await this.scene5(); await this.scene6(); await this.scene7(); await this.scene8();
+      await this.sceneDeal(); await this.sceneBidding(); await this.sceneFlight();
+      await this.sceneArrival(); await this.scenePortalWalk(); await this.scenePortalEntry();
+      await this.sceneReveal(); await this.sceneEquipment(); await this.ending();
     } catch (e) { if (e !== SKIP) { console.error(e); } }
     const wasSkipped = this.skipped;
     this.running = false; this.cleanup();
@@ -620,21 +625,384 @@ export class CinematicDirector {
     await this.W(2.2); st.body.reach(1, null, 0, 0.5); st.body.setHandMode(1, 'default');
   }
 
-  /* ------------------------------------------------ END OF CINEMATIC (8:50 - 9:00) */
-  private async ending() {
+  /* ------------------------------------------------ SCENE 9: THE STRANGER'S FINAL DEAL (spec S1) */
+  private async sceneDeal() {
     const g = this.g, c = g.cine, hero = g.hero, st = g.stranger, rap = g.raptor;
     const H = hero.root.position;
-    g.audio.setMusic('adventure', 3);
-    hero.body.lookAt(null); hero.body.setPose('stand', 1.0); hero.express('happy'); hero.body.reach(0, null, 0, 0.6); hero.body.reach(1, null, 0, 0.6);
-    g.ai.goTo(V(H.x + 1.3, 0, H.z + 1.2), 1.2, 0.2); await this.faceTowards(hero, V(H.x + 10, 0, H.z - 3), 0.9);
-    st.body.lookAt(null); this.faceTowards(st, V(30, 0, 12), 0.8);
-    c.cut(hero.root.localToWorld(V(0.4, 1.8, -3.4)), hero.root.localToWorld(V(0, 1.3, 3)), 40);
-    this.walk(st, [V(14, f2(g, 14, 6), 6), V(26, f2(g, 26, 9), 9)], 1.5, 0.3);
-    await this.C(c.move({ pos: hero.root.localToWorld(V(0.2, 1.65, -2.2)), look: hero.root.localToWorld(V(0.5, 1.3, 3)), dur: 6, ease: 'sine.inOut' }));
-    void rap;
-    await this.C(g.ui.fade(1, 1.6));
-    g.ui.letterbox(false); g.ui.setFadeInstant(1);
+    g.audio.setMusic('stranger', 3);
+    hero.body.setPose('stand', 0.8); hero.express('happy'); hero.body.lookAt(() => st.root.position.clone().setY(1.6), 1);
+    this.faceTowards(st, hero.root.position, 0.6); st.express('determined');
+    rap.lookAt(() => st.root.position.clone().setY(1.2));
+    const shotStr = () => { c.cut(hero.root.localToWorld(V(-0.35, 1.62, -0.7)), st.root.localToWorld(V(0, 1.62, 0)), 32); };
+    const shotHero = () => { c.cut(st.root.localToWorld(V(0.35, 1.6, -0.8)), hero.root.localToWorld(V(0, 1.6, 0)), 32); };
+    c.cut(V(H.x - 2.2, 1.65, H.z + 3.2), V(H.x + 1.8, 1.35, H.z + 0.4), 38);
+    await this.W(1.0);
+    shotStr(); st.body.gesture('emphR', 1.6);
+    await this.stranger("Listen carefully. Getting access to that place won't be easy.", 'determined', 0.35);
+    shotHero(); hero.express('curious');
+    await this.hero('Then how are we going to get there?', 'curious', 0.5);
+    shotStr(); st.body.gesture('open', 1.4); st.express('happy');
+    await this.stranger("Leave that to me. I have a few connections. I'll arrange everything.", 'happy', 0.35);
+    shotHero(); hero.body.gesture('think', 2.2); hero.express('confused');
+    await this.hero('And what do you want in return?', 'curious', 0.5);
+    shotStr(); st.express('determined'); st.body.gesture('point', 1.5);
+    await this.stranger("Bring me the discoveries. The dinosaur cards. Anything unusual you find. I'll handle the rest.", 'determined', 0.35);
+    c.cut(hero.root.localToWorld(V(-0.3, 1.55, 1.1)), hero.root.localToWorld(V(0, 1.6, 0)), 30);
+    hero.express('determined'); hero.body.gesture('emphR', 1.2);
+    await this.hero('Deal.', 'determined', 0.6);
+    // confident nod → he turns and walks to his vehicle
+    shotStr(); st.express('happy'); await this.W(1.0);
+    st.body.lookAt(null);
+    await this.faceTowards(st, V(27.2, 0, 11.7), 0.8);
+    c.cut(V(H.x + 2.4, 1.75, H.z + 4.2), V(26.5, 1.5, 11.2), 42);
+    await this.C(this.walk(st, [V(24, f2(g, 24, 9.4), 9.4), V(26.7, f2(g, 26.7, 11.3), 11.3)], 1.55, 0.3));
+    st.root.visible = false; g.audio.sfx('door', 0.7); g.audio.sfx('engine_start', 0.8);
+    // protagonist and the raptor watch the vehicle leave
+    c.cut(hero.root.localToWorld(V(0.55, 1.62, -1.7)), hero.root.localToWorld(V(0, 1.42, 2.2)), 34);
+    hero.body.lookAt(() => V(31, 1.4, 14), 0.8); rap.lookAt(() => V(31, 1, 14));
+    const suv = g.forest!.suv;
+    gsap.to(suv.position, { x: 33.5, z: 16.4, duration: 3.4, ease: 'power2.in' });
+    await this.W(2.2);
+    g.audio.sfx('engine_fade', 0.8);
+    await this.W(1.8);
+    await this.C(g.ui.fade(1, 1.4));
+  }
+
+  /* ------------------------------------------------ SCENE 10: PORTAL ACQUISITION MONTAGE (spec S2) */
+  private async sceneBidding() {
+    const g = this.g, c = g.cine, st = g.stranger;
+    g.ui.setFadeInstant(1);
+    const world = new SetWorld('montage');
+    const plaza = buildPlaza(); world.root.add(plaza.group);
+    const conf = buildConferenceRoom(); conf.group.position.set(220, 0, 0); world.root.add(conf.group);
+    const auc = buildAuctionHall(); auc.group.position.set(440, 0, 0); world.root.add(auc.group);
+    g.showWorld(world);
+    g.hero.root.visible = false; g.raptor.root.visible = false; g.activator.group.visible = false;
+    st.root.visible = true; st.body.snapTo('stand');
+    g.audio.setAmbience('conference', 2); g.audio.setMusic('montage', 3);
+    const keep = [g.hero.root, g.stranger.root, g.raptor.root, g.activator.group, g.egg.group];
+    try {
+      // SHOT 1 — a premium vehicle arrives at the facility (dusk)
+      const suv = buildSUV(); world.root.add(suv);
+      suv.position.set(22, 0, 34); suv.rotation.y = Math.PI * 0.92;
+      gsap.to(suv.position, { x: 7.5, z: -6, duration: 6.2, ease: 'sine.inOut' });
+      gsap.to(suv.rotation, { y: Math.PI * 0.82, duration: 6.2, ease: 'sine.inOut' });
+      c.cut(V(17, 2.4, 20), V(10, 1.8, 10), 40);
+      c.move({ pos: V(11.5, 1.9, 7), look: V(6, 1.7, -2), dur: 6.6, ease: 'sine.inOut' });
+      await this.C(g.ui.fade(0, 1.0));
+      await this.W(5.9);
+      // SHOT 2 — conference room: the stranger enters with the briefcase
+      conf.map.set(['EXPEDITION ACCESS AUTHORITY', 'SITE: REMOTE DESERT GATEWAY', 'LOT: DIMENSIONAL PASSAGE'], '#8fd8ff', 'PORTAL SITE');
+      conf.sideL.set(['FINANCIAL CLEARANCE', 'COALITION POOLED FUNDS', 'STATUS: REVIEW'], '#9ad06a');
+      conf.sideR.set(['EXPEDITION BRIEF', 'DINOSAUR SIGNATURE SURVEY', 'WINDOW: 72 HOURS'], '#ffb347');
+      st.root.position.set(212, 0, 4.6); st.root.rotation.y = Math.PI / 2; st.body.setLocomotion(0);
+      c.cut(V(215, 1.9, 7.2), V(221, 1.35, -1), 36);
+      await this.C(this.walk(st, [V(217, 0, 3.2), V(219.4, 0, 1.4)], 1.35, 0.25));
+      st.body.snapTo('stand'); this.faceTowards(st, V(220, 0, -8), 0.5);
+      await this.W(0.5);
+      c.cut(V(220, 3.4, 7.6), V(220, 1.1, -1.6), 38); await this.W(2.2);
+      c.cut(V(216.2, 1.75, -1.2), V(219.8, 1.15, -0.2), 30); await this.W(1.8);
+      c.cut(V(220, 4.2, -3.6), V(220, 4.35, -8.3), 32); await this.W(2.0);
+      // SHOT 3 — the financial arrangement: documents, signature, displays
+      c.cut(V(217.4, 1.62, 1.35), V(218.6, 1.03, -0.2), 27); await this.W(2.2);
+      c.cut(V(221.3, 1.28, 0.8), V(222.6, 1.03, -0.5), 26); await this.W(1.8);
+      st.body.reach(1, st.root.localToWorld(V(0.32, 1.02, 0.42)), 0.85, 0.6); st.body.setHandMode(1, 'pinch');
+      c.cut(V(221.8, 1.55, 1.4), V(222.4, 1.12, -0.35), 28); await this.W(2.4);
+      st.body.reach(1, null, 0, 0.5); st.body.setHandMode(1, 'default');
+      conf.sideL.set(['FINANCIAL CLEARANCE', 'COALITION POOLED FUNDS', 'STATUS: APPROVED'], '#9ad06a', 'CLEARED');
+      g.audio.sfx('beep_ok', 0.7);
+      await this.W(1.6);
+      // SHOT 4 — auction: rival bidders, then the coalition's final bid
+      auc.display.set(['GLOBAL ACCESS AUCTION', 'LOT 01 · DIMENSIONAL GATEWAY'], '#6fe3d8', 'BIDS OPEN');
+      auc.ticker.set(['CONSORTIUM A · 18T', 'CONSORTIUM B · 24T', 'NORTH UNION · 31T'], '#9ad06a');
+      st.root.position.set(437.8, 0, 2.2); st.root.rotation.y = Math.PI; st.body.snapTo('sitUpright'); st.express('relaxed');
+      c.cut(V(433.5, 2.2, 4.5), V(440, 4.5, -11), 40); await this.W(2.2);
+      auc.ticker.set(['CONSORTIUM A · 42T', 'COALITION · 61T', 'NORTH UNION · 58T'], '#ffb347');
+      c.cut(V(443.4, 1.5, 5.2), V(444.4, 1.15, 3.3), 28); await this.W(1.8);
+      auc.ticker.set(['CONSORTIUM A · WITHDRAWN', 'NORTH UNION · WITHDRAWN', 'COALITION BID STANDING'], '#ff8f6a');
+      for (const b of auc.bidders.slice(0, 4)) { b.express('disappointed', 0.6); b.body.gesture('shrug', 1.2); }
+      g.audio.sfx('gavel', 0.7); await this.W(2.0);
+      auc.display.set(['FINAL BID · COALITION', 'ACCESS SECURED'], '#ffcf3f', '$100,000,000,000,000');
+      g.audio.sfx('impact', 1); c.shake(0.18, 0.8); g.audio.sfx('gavel', 0.9);
+      c.cut(V(437.8, 1.62, 5.4), V(437.8, 1.55, 2.2), 26);
+      await this.W(2.6);
+      // SHOT 5 — official confirmation + the stranger's quiet smile
+      auc.display.set(['COALITION · EXPEDITION ACCESS', 'AUTHORITY CONFIRMATION RECORDED'], '#9ad06a', 'ACCESS SECURED');
+      c.cut(V(440, 2.6, -4.4), V(440, 1.75, -8.2), 34); await this.W(2.2);
+      c.cut(V(436.9, 1.72, 4.2), V(437.8, 1.56, 2.2), 30);
+      g.audio.sfx('beep_ok', 0.7); st.express('happy'); st.body.lookAt(() => V(440, 5, -11), 1);
+      await this.W(2.4);
+      await this.C(g.ui.fade(1, 1.1));
+      g.ui.setFadeInstant(1);
+      await this.C(g.ui.titleCard('ACCESS GRANTED', 'THE COALITION SECURES THE EXPEDITION.', 2.4));
+    } finally {
+      st.body.snapTo('stand'); st.body.setHandMode(1, 'default'); st.body.reach(1, null, 0, 0.01); st.body.reach(0, null, 0, 0.01);
+      st.body.lookAt(null); st.express('relaxed');
+      conf.dispose(); auc.dispose(); plaza.dispose();
+      g.scenes.release(world, keep);
+      g.hero.root.visible = true; g.raptor.root.visible = true;
+      g.audio.setAmbience('none', 1.5);
+    }
+  }
+
+  /* ------------------------------------------------ SCENE 11: PRIVATE AIRCRAFT JOURNEY (spec S3) */
+  private async sceneFlight() {
+    const g = this.g, c = g.cine, hero = g.hero;
+    g.ui.setFadeInstant(1);
+    const world = new SetWorld('aircraft');
+    const sky = new SkyDome(0x2e6cc4, 0xcfe2f2, 0xfff2d8, 16);
+    sky.sunDir.set(0.5, 0.62, -0.3).normalize();
+    world.scene.add(sky.group);
+    world.scene.fog = new THREE.FogExp2(0xbfd4e6, 0.0012);
+    world.scene.add(new THREE.DirectionalLight(0xfff2dc, 3.2).translateX(40).translateY(60).translateZ(-20), new THREE.HemisphereLight(0xcfe2f2, 0x8a94a4, 0.85));
+    const vista = buildAerialVista(); vista.position.y = -220; world.root.add(vista);
+    const clouds = buildClouds(42, 260, -30, 40); world.root.add(clouds);
+    const jet = buildJet(); jet.position.set(0, 20, 0); world.root.add(jet);
+    const cabin = buildCabin(); cabin.group.position.set(320, 0, 0); world.root.add(cabin.group);
+    g.showWorld(world);
+    g.raptor.root.visible = false; g.activator.group.visible = false; g.stranger.root.visible = false;
+    hero.root.visible = true;
+    g.audio.setAmbience('aircraft', 2); g.audio.setMusic('travel', 3);
+    const keep = [g.hero.root, g.stranger.root, g.raptor.root, g.activator.group, g.egg.group];
+    try {
+      // SHOT 1 — exterior flythrough alongside the aircraft
+      gsap.to(jet.position, { z: -22, duration: 12, ease: 'none' });
+      c.cut(V(14, 22.4, 14), V(0, 20, 2), 42);
+      c.move({ pos: V(10.5, 21.2, -6), look: V(0, 20, -2), dur: 6.4, ease: 'sine.inOut' });
+      await this.C(g.ui.fade(0, 1.0));
+      await this.W(5.6);
+      // SHOT 2 — wide cabin interior
+      hero.root.position.set(321.35, 0.72, 0.4); hero.root.rotation.y = 0.28;
+      hero.body.snapTo('sitRelaxed'); hero.body.setLocomotion(0); hero.express('relaxed');
+      hero.body.lookAt(() => V(322.5, 2.3, 0.4), 0.6);
+      c.cut(V(322.0, 1.72, 2.4), V(321.2, 1.35, 0.3), 38);
+      await this.W(3.4);
+      // SHOT 3 — medium: protagonist seated at the window
+      c.cut(V(319.4, 1.6, 1.6), V(321.35, 1.35, 0.4), 34);
+      await this.W(2.6);
+      // SHOT 4 — face close-up, daylight through the window
+      c.cut(V(320.35, 1.62, 1.25), V(321.35, 1.52, 0.45), 27);
+      await this.W(1.4);
+      await this.hero("Can't believe I'm actually going there.", 'amazed', 0.5);
+      await this.W(1.2);
+      // SHOT 5 — window POV: clouds and mountains below
+      c.cut(V(322.1, 2.22, 0.45), V(360, 17, -30), 46);
+      await this.W(3.0);
+      // SHOT 6 — aerial view of the remote desert
+      c.cut(V(-38, 34, 26), V(-6, -40, -46), 44);
+      c.move({ pos: V(-30, 30, 4), dur: 3.4, ease: 'sine.inOut' });
+      await this.W(3.6);
+      // SHOT 7 — exterior: the aircraft begins its descent
+      jet.position.set(0, 20, -20); jet.rotation.x = -0.09;
+      c.cut(V(20, 17, -30), V(0, 19, -18), 42);
+      await this.W(2.8);
+      await this.C(g.ui.fade(1, 1.3));
+    } finally {
+      hero.body.snapTo('stand'); hero.body.setLocomotion(0); hero.body.lookAt(null);
+      g.scenes.release(world, keep);
+      g.audio.setAmbience('none', 1.5);
+    }
+    g.ui.setFadeInstant(1);
+  }
+
+  /* ------------------------------------------------ SCENE 12: DESERT ARRIVAL (spec S4) */
+  private async sceneArrival() {
+    const g = this.g, c = g.cine, hero = g.hero;
+    const d = await g.buildDesert();
+    g.showWorld(d);
+    g.hero.root.visible = true; g.stranger.root.visible = false; g.raptor.root.visible = false;
+    g.audio.setAmbience('desert', 2); g.audio.setMusic('mystery', 3);
+    // the aircraft approaches the secured landing area
+    const jet = buildJet(); d.scene.add(jet);
+    jet.rotation.set(0, Math.PI + 0.22, 0);
+    const stripY = d.getHeight(30, 15);
+    jet.position.set(30, stripY + 26, 46);
+    c.cut(V(52, 8.5, 30), V(30, 12, 24), 42);
+    c.move({ pos: V(45, 6.2, 19), look: V(30, 7, 17), dur: 5.2, ease: 'sine.inOut' });
+    await this.C(g.ui.fade(0, 1.0));
+    gsap.to(jet.position, { y: stripY + 2.7, z: 15, duration: 4.6, ease: 'sine.in' });
+    await this.W(4.8);
+    // touchdown
+    g.audio.sfx('jet_land', 1); c.shake(0.22, 0.7);
+    c.cut(V(21, d.getHeight(21, 1.5) + 1.8, 1.5), V(30, d.getHeight(30, 11) + 1.6, 11), 38);
+    gsap.to(jet.position, { z: 2.2, duration: 4.6, ease: 'power2.out' });
+    await this.W(4.8);
+    g.audio.sfx('engine_fade', 0.9);
+    // exterior in the desert: the gateway waits in the distance
+    c.cut(V(17.5, d.getHeight(17.5, -3) + 2.2, -3), V(8, 4, -17), 44);
+    await this.W(2.6);
+    // protagonist steps out onto the sand
+    g.place(hero, 28.4, 1.6, Math.PI * 0.62); hero.body.snapTo('stand'); hero.express('amazed');
+    hero.body.lookAt(() => V(8, 3, -16), 1);
+    c.cut(V(31.5, d.getHeight(31.5, 4.2) + 1.9, 4.2), V(28.4, d.getHeight(28.4, 1.6) + 1.55, 1.6), 32);
+    await this.W(2.2);
+    await this.C(g.ui.fade(1, 1.2));
+  }
+
+  /* ------------------------------------------------ SCENE 13: WALK TO THE PORTAL (spec S5) */
+  private async scenePortalWalk() {
+    const g = this.g, c = g.cine, hero = g.hero, st = g.stranger;
+    const d = g.desert!;
+    g.ui.setFadeInstant(1);
+    g.audio.setAmbience('desert', 1.5); g.audio.setMusic('build', 3);
+    // wide establishing: camp, gateway, personnel
+    g.place(hero, 27, 2.2, Math.atan2(-14, -27));
+    c.cut(V(34, 6.5, 10), V(6, 3.5, -14), 46);
+    await this.C(g.ui.fade(0, 0.9));
+    await this.W(1.6);
+    // follow camera as he walks the secured path
+    st.root.visible = true; g.place(st, 9.2, 6.4, Math.atan2(-1, -0.4)); st.body.snapTo('stand'); st.express('happy');
+    st.body.lookAt(() => hero.root.position.clone().setY(1.6), 1);
+    const path = [V(20, d.getHeight(20, -1.5), -1.5), V(13.5, d.getHeight(13.5, 2.4), 2.4), V(11, d.getHeight(11, 4.4), 4.4)];
+    c.tracker = null;
+    this.track(() => ({ pos: hero.root.position.clone().add(V(2.6, 1.85, 3.2)), look: hero.root.position.clone().add(V(0, 1.35, -1.2)) }), 4);
+    await this.C(this.walk(hero, path, 1.55, 0.35));
+    // the stranger greets him near the expedition vehicles
+    this.faceTowards(hero, st.root.position, 0.6); this.faceTowards(st, hero.root.position, 0.5);
+    const shotStr = () => { c.cut(hero.root.localToWorld(V(-0.35, 1.62, -0.7)), st.root.localToWorld(V(0, 1.62, 0)), 32); };
+    const shotHero = () => { c.cut(st.root.localToWorld(V(0.35, 1.6, -0.8)), hero.root.localToWorld(V(0, 1.6, 0)), 32); };
+    shotStr(); st.body.gesture('open', 1.3);
+    await this.stranger("Welcome. We've been expecting you.", 'happy', 0.4);
+    // over-the-shoulder: protagonist faces the gateway
+    c.cut(hero.root.localToWorld(V(0.45, 1.72, -1.5)), V(0, 5, -22), 38);
+    hero.body.lookAt(() => V(0, 5, -22), 0.8); await this.W(1.2);
+    await this.hero("So that's the gateway?", 'amazed', 0.5);
+    // low-angle portal shot
+    c.cut(V(3.2, 0.85, -12), V(0, 5.4, -22), 42); await this.W(2.0);
+    shotStr(); st.body.lookAt(() => V(0, 5, -22), 1);
+    await this.stranger("That's it. Everything you've heard about this place is about to become real.", 'determined', 0.4);
+    shotHero(); hero.body.lookAt(() => st.root.position.clone().setY(1.6), 1); hero.express('curious');
+    await this.hero('What exactly am I looking for?', 'curious', 0.5);
+    shotStr(); st.body.gesture('point', 1.4);
+    await this.stranger('Discoveries. Dinosaur cards. Anything that could help us understand this world.', 'determined', 0.4);
+    shotHero(); hero.express('worried');
+    await this.hero('And how do I return?', 'worried', 0.5);
+    shotStr(); st.express('relaxed'); st.body.gesture('open', 1.4);
+    await this.stranger("The equipment will guide you. Don't wander too far until you understand how it works.", 'relaxed', 0.4);
+    // he gestures toward the portal
+    st.body.lookAt(() => V(0, 5, -22), 1); st.body.gesture('point', 1.8);
+    c.cut(V(12, d.getHeight(12, 2.5) + 1.4, 2.5), V(1, 3.4, -16), 44);
+    await this.W(2.4);
+  }
+
+  /* ------------------------------------------------ SCENE 14: ENTERING THE DIMENSION (spec S6) */
+  private async scenePortalEntry() {
+    const g = this.g, c = g.cine, hero = g.hero, st = g.stranger;
+    const d = g.desert!;
+    const port = V(0, 5.2, -22);
+    // the stranger activates the gateway
+    st.body.setHandMode(1, 'pinch'); st.body.reach(1, st.root.localToWorld(V(0.3, 1.15, 0.42)), 0.9, 0.5);
+    await this.W(0.7);
+    g.audio.sfx('activate', 1);
+    d.setPortalPower(2.6);
+    g.particles.burstGlow(port, 0x9fe8ff, 4.5); g.audio.sfx('hum', 0.9);
+    gsap.to(g.effects.post, { warp: 0.55, duration: 2.6, ease: 'sine.inOut' });
+    st.body.reach(1, null, 0, 0.4); st.body.setHandMode(1, 'default');
+    // rings of energy brighten around the protagonist
+    c.cut(V(-4.6, 1.7, -12.5), V(0, 3.4, -19), 40);
+    c.move({ pos: V(-2.8, 1.6, -14.5), look: V(0, 3.8, -20), dur: 3.4, ease: 'sine.inOut' });
+    hero.body.lookAt(() => port, 0.8); hero.express('determined');
+    g.particles.burstGlow(V(0, 4, -21), 0xbfeeff, 3.2);
+    await this.W(3.6);
+    // final warning
+    c.cut(st.root.localToWorld(V(0.35, 1.6, -0.8)), st.root.localToWorld(V(0, 1.6, 0.1)), 33);
+    st.body.lookAt(() => hero.root.position.clone().setY(1.6), 1); st.express('worried');
+    await this.stranger('Whatever happens in there, remember why you came.', 'worried', 0.4);
+    shotBack();
+    function shotBack() { c.cut(hero.root.localToWorld(V(-0.35, 1.62, -0.8)), hero.root.localToWorld(V(0, 1.6, 0)), 32); }
+    hero.body.lookAt(() => st.root.position.clone().setY(1.6), 1);
+    await this.hero('I know.', 'determined', 0.6);
+    // steps forward — hand approaching the energy
+    await this.faceTowards(hero, port, 0.7);
+    c.cut(V(2.9, 1.62, -16.2), V(-0.2, 1.5, -19.4), 36);
+    await this.C(this.walk(hero, [V(0.3, d.getHeight(0.3, -16.6), -16.6)], 1.35, 0.3));
+    c.cut(hero.root.localToWorld(V(0.42, 1.35, 0.8)), hero.root.localToWorld(V(0.12, 1.18, 0.42)), 30);
+    hero.body.reach(1, () => V(0, 1.6, -19.2), 0.85, 0.8); hero.body.setHandMode(1, 'pinch');
+    await this.W(1.8);
+    // step through — bright energy transition
+    await this.C(this.walk(hero, [V(0, d.getHeight(0, -19.6), -19.6)], 1.15, 0.25));
+    g.audio.sfx('impact', 0.9); g.particles.burstGlow(port, 0xdff6ff, 6);
+    await this.C(g.ui.fade(1, 0.7));
+    g.effects.post.flash = 1;
+    hero.body.reach(1, null, 0, 0.1); hero.body.setHandMode(1, 'default');
     await this.C(g.ui.titleCard('THE LOST DIMENSION', 'YOUR JOURNEY BEGINS.', 3.0));
+    g.effects.post.flash = 0; g.effects.post.warp = 0;
+    d.setPortalPower(1);
+    g.ui.setFadeInstant(1);
+  }
+
+  /* ------------------------------------------------ SCENE 15: FIRST VIEW OF THE LOST DIMENSION (spec S7) */
+  private async sceneReveal() {
+    const g = this.g, c = g.cine, hero = g.hero;
+    const d = await g.buildDimension();
+    // free the desert (actors are kept) before swapping worlds
+    g.scenes.release(g.desert, [hero.root, g.stranger.root, g.raptor.root, g.activator.group, g.egg.group]);
+    g.desert = null;
+    g.showWorld(d);
+    g.stranger.root.visible = false; g.raptor.root.visible = false;
+    hero.root.visible = true; hero.body.snapTo('stand'); hero.body.setHandMode(1, 'default');
+    hero.body.reach(1, null, 0, 0.01); hero.body.reach(0, null, 0, 0.01);
+    g.audio.setAmbience('dimension', 3); g.audio.setMusic('wonder', 3);
+    g.ui.setFadeInstant(1);
+    // emerging from the gateway
+    g.place(hero, 0, 63, Math.PI); hero.express('amazed');
+    c.cut(V(1.9, 1.75, 57.4), V(0, 1.55, 63), 38);
+    await this.C(g.ui.fade(0, 1.2));
+    await this.C(this.walk(hero, [V(0.4, d.getHeight(0.4, 60.4), 60.4)], 1.15, 0.3));
+    // the camera drifts behind him — the valley opens up
+    c.move({ pos: V(0.25, 2.15, 62.3), look: V(0, 2.4, 28), dur: 5.2, ease: 'sine.inOut' });
+    hero.body.lookAt(() => V(0, 2, 20), 1);
+    await this.W(5.6);
+    // wide vista: mountains, forests, rivers — distant dinosaurs at different depths
+    c.cut(V(-7, 8, 51), V(7, 1.5, -16), 48); await this.W(3.2);
+    c.cut(V(11, 3.4, 18), V(14, 2, -30), 40); await this.W(2.6);
+    // reaction close-up
+    c.cut(hero.root.localToWorld(V(-0.5, 1.72, 1.35)), hero.root.localToWorld(V(0, 1.58, 0)), 30);
+    hero.express('amazed');
+    await this.hero('This... is incredible.', 'amazed', 0.6);
+    c.cut(V(2.7, 1.68, 58.9), V(0, 1.55, 60.3), 32);
+    await this.hero('An entire world. Filled with dinosaurs.', 'amazed', 0.6);
+    await this.C(g.ui.fade(1, 1.1));
+  }
+
+  /* ------------------------------------------------ SCENE 16: COLLECTION EQUIPMENT (spec S8) */
+  private async sceneEquipment() {
+    const g = this.g, c = g.cine, hero = g.hero;
+    const act = g.activator;
+    g.ui.setFadeInstant(1); await this.C(g.ui.fade(0, 0.8));
+    g.audio.setAmbience('dimension', 1.5); g.audio.setMusic('calm', 3);
+    // comms check — the stranger's voice through the equipment
+    g.audio.sfx('beep', 0.8);
+    await this.W(0.6);
+    await this.stranger('Your collection equipment is ready.', 'happy', 0.4);
+    // protagonist examines the device on camera
+    g.place(hero, 0.4, 60.2, Math.PI * 0.92);
+    act.group.visible = true; act.group.position.copy(hero.root.localToWorld(V(0.32, 1.02, 0.42)));
+    act.group.rotation.set(0.5, Math.PI * 0.25, 0.1); act.setGlow(0.5);
+    this.trackSmooth(() => ({ pos: hero.root.localToWorld(V(-0.78, 1.52, 1.1)), look: hero.root.localToWorld(V(0.12, 1.12, 0.3)) }), 5, 1.2);
+    c.fov = 34;
+    hero.body.setPose('standExamine', 0.6); hero.body.setHandMode(1, 'pinch');
+    hero.body.reach(1, () => act.group.getWorldPosition(new THREE.Vector3()), 0.9, 0.5);
+    await this.hero('What does it do?', 'curious', 0.5);
+    act.screen(['SIGNATURE SCANNER', 'CARD COLLECTION', 'STATUS: READY'], '#6fe3d8');
+    g.audio.sfx('beep_ok', 0.7);
+    await this.stranger('It records and stores the dinosaur signatures associated with the cards. Follow its instructions when you discover something.', 'relaxed', 0.35);
+    await this.hero('And when I find something?', 'curious', 0.5);
+    await this.stranger('Your discoveries will be recorded and made available to our research team.', 'relaxed', 0.35);
+    act.screen(['EXPEDITION LINK', 'RESEARCH TEAM: ONLINE', 'RECORDING: ENABLED'], '#9ad06a');
+    g.audio.sfx('success', 0.7);
+    await this.W(1.6);
+    hero.body.setPose('stand', 0.7); hero.body.reach(1, null, 0, 0.5); hero.body.setHandMode(1, 'default');
+    hero.body.lookAt(() => V(0, 2, 40), 1); hero.express('determined');
+    c.fov = 42;
+    await this.W(1.4);
+    await this.C(g.ui.fade(1, 1.4));
+  }
+
+  /* ------------------------------------------------ END OF CINEMATIC */
+  private async ending() {
+    const g = this.g;
+    g.ui.letterbox(false); g.ui.setFadeInstant(1);
   }
 }
 function f2(g: Game, x: number, z: number) { return g.forest!.ground(x, z); }

@@ -23,7 +23,7 @@ import { PlayerController } from './playerController';
 import { HouseWorld, HOUSE } from './houseScene';
 import { ForestWorld } from './forestScene';
 import { DimensionWorld } from './dimensionScene';
-import { NewsBroadcast } from './desertScene';
+import { NewsBroadcast, DesertWorld } from './desertScene';
 import type { BroadcastMode } from './desertScene';
 import { CinematicDirector } from './cinematicDirector';
 
@@ -37,7 +37,7 @@ export class Game {
   particles!: ParticleManager; post!: PostFX; effects!: EffectManager; cine!: CinematicCamera; gameCam!: GameplayCamera;
   collisions = new CollisionManager(); scenes!: SceneManager; dialogue!: DialogueSystem; missions!: MissionSystem; inventory = new CardInventory();
   director!: CinematicDirector;
-  house: HouseWorld | null = null; forest: ForestWorld | null = null; dimension: DimensionWorld | null = null; broadcast!: NewsBroadcast;
+  house: HouseWorld | null = null; forest: ForestWorld | null = null; dimension: DimensionWorld | null = null; desert: DesertWorld | null = null; broadcast!: NewsBroadcast;
   hero!: Human; stranger!: Human; raptor!: Velociraptor; ai!: RaptorAI; activator!: Activator; egg!: MysteryEgg;
   card: Card3D | null = null; moveCard: Card3D | null = null; player: PlayerController | null = null;
   mode: GameMode = 'menu'; footSurface: 'wood' | 'grass' | 'stone' = 'wood';
@@ -182,6 +182,8 @@ export class Game {
     this.house?.setTV(b.showsFeed ? b.feedTexture : null, mode !== 'off');
   }
   async buildForest() { await this.tick(); if (!this.forest) this.forest = new ForestWorld(this.renderer, this.quality); return this.forest; }
+  async buildDesert() { await this.tick(); if (!this.desert) this.desert = new DesertWorld(this.renderer, this.quality); return this.desert; }
+  async buildDimension() { await this.tick(); if (!this.dimension) this.dimension = new DimensionWorld(this.renderer, this.quality, this.collisions, this.particles); return this.dimension; }
   releaseHouse() {
     if (!this.house) return;
     this.tvOverlay.removeFromParent(); this.tvOverlay.geometry.dispose(); (this.tvOverlay.material as THREE.Material).dispose();

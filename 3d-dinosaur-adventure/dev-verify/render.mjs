@@ -70,6 +70,7 @@ export function renderScene(root, camera, opts = {}) {
   camera.updateMatrixWorld(true);
   root.updateMatrixWorld(true);
   const projScreen = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const viewM = camera.matrixWorldInverse;
   const light = (opts.lightDir ?? new THREE.Vector3(0.5, 0.8, 0.6)).clone().normalize();
   const meshes = [];
   root.traverse((o) => {
@@ -107,9 +108,6 @@ export function renderScene(root, camera, opts = {}) {
         } else out.applyMatrix4(mesh.matrixWorld);
       };
       fetch(ia, v0, pos); fetch(ib, v1, pos); fetch(ic, v2, pos);
-      // skip degenerate / behind camera
-      const pa = project(v0), pb = project(v1), pc = project(v2);
-      if (pa.z <= 0.02 && pb.z <= 0.02 && pc.z <= 0.02) continue;
       if (nor) { n0.set(nor.getX(ia), nor.getY(ia), nor.getZ(ia)); n1.set(nor.getX(ib), nor.getY(ib), nor.getZ(ib)); n2.set(nor.getX(ic), nor.getY(ic), nor.getZ(ic)); }
       else {
         n0.copy(v1).sub(v0).cross(v2.clone().sub(v0)).normalize(); n1.copy(n0); n2.copy(n0);
@@ -117,33 +115,53 @@ export function renderScene(root, camera, opts = {}) {
       n0.transformDirection(mesh.matrixWorld); n1.transformDirection(mesh.matrixWorld); n2.transformDirection(mesh.matrixWorld);
       if (col) { c0.setRGB(col.getX(ia), col.getY(ia), col.getZ(ia)); c1.setRGB(col.getX(ib), col.getY(ib), col.getZ(ib)); c2.setRGB(col.getX(ic), col.getY(ic), col.getZ(ic)); }
       else { c0.setRGB(1, 1, 1); c1.copy(c0); c2.copy(c0); }
-      const shade = (n) => {
-        const d = Math.max(0, n.dot(light)) * 0.78 + 0.32;
-        return d;
-      };
-      const s0 = shade(n0), s1 = shade(n1), s2 = shade(n2);
-      // raster
-      const minX = Math.max(0, Math.floor(Math.min(pa.x, pb.x, pc.x))), maxX = Math.min(W - 1, Math.ceil(Math.max(pa.x, pb.x, pc.x)));
-      const minY = Math.max(0, Math.floor(Math.min(pa.y, pb.y, pc.y))), maxY = Math.min(H - 1, Math.ceil(Math.max(pa.y, pb.y, pc.y)));
-      const area = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x);
-      if (Math.abs(area) < 1e-9) continue;
-      for (let y = minY; y <= maxY; y++) {
-        for (let x = minX; x <= maxX; x++) {
-          const px = x + 0.5, py = y + 0.5;
-          const w0 = ((pb.x - px) * (pc.y - py) - (pb.y - py) * (pc.x - px)) / area;
-          const w1 = ((pc.x - px) * (pa.y - py) - (pc.y - py) * (pa.x - px)) / area;
-          const w2 = 1 - w0 - w1;
-          if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
-          const z = w0 * pa.z + w1 * pb.z + w2 * pc.z;
-          const o = y * W + x;
-          if (z >= zbuf[o]) continue;
-          zbuf[o] = z;
-          const r = (w0 * c0.r * s0 + w1 * c1.r * s1 + w2 * c2.r * s2) * mcol[0] + emissive[0];
-          const g = (w0 * c0.g * s0 + w1 * c1.g * s1 + w2 * c2.g * s2) * mcol[1] + emissive[1];
-          const b = (w0 * c0.b * s0 + w1 * c1.b * s1 + w2 * c2.b * s2) * mcol[2] + emissive[2];
-          rgb[o * 3] = Math.min(255, Math.sqrt(r) * 255);
-          rgb[o * 3 + 1] = Math.min(255, Math.sqrt(g) * 255);
-          rgb[o * 3 + 2] = Math.min(255, Math.sqrt(b) * 255);
+      const shade = (n) => Math.max(0, n.dot(light)) * 0.78 + 0.32;
+      // transform to view space, clip against the near plane, then rasterize the fan
+      const vv0 = v0.clone().applyMatrix4(viewM), vv1 = v1.clone().applyMatrix4(viewM), vv2 = v2.clone().applyMatrix4(viewM);
+      let poly = [
+        { p: vv0, n: n0, c: c0, s: shade(n0) },
+        { p: vv1, n: n1, c: c1, s: shade(n1) },
+        { p: vv2, n: n2, c: c2, s: shade(n2) },
+      ];
+      const NEAR = -0.05;
+      const clipped = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const da = a.p.z - NEAR, db = b.p.z - NEAR;
+        if (da <= 0) clipped.push(a);
+        if ((da > 0) !== (db > 0)) {
+          const t = da / (da - db);
+          clipped.push({ p: a.p.clone().lerp(b.p, t), n: a.n.clone().lerp(b.n, t), c: a.c.clone().lerp(b.c, t), s: a.s + (b.s - a.s) * t });
+        }
+      }
+      if (clipped.length < 3) continue;
+      const projectView = (pv) => { tmpV.copy(pv).applyMatrix4(camera.projectionMatrix); return { x: (tmpV.x * 0.5 + 0.5) * W, y: (-tmpV.y * 0.5 + 0.5) * H, z: tmpV.z }; };
+      for (let k = 1; k < clipped.length - 1; k++) {
+        const A = clipped[0], B = clipped[k], C = clipped[k + 1];
+        const pa = projectView(A.p), pb = projectView(B.p), pc = projectView(C.p);
+        const cA = A.c, cB = B.c, cC = C.c, s0 = A.s, s1 = B.s, s2 = C.s;
+        const minX = Math.max(0, Math.floor(Math.min(pa.x, pb.x, pc.x))), maxX = Math.min(W - 1, Math.ceil(Math.max(pa.x, pb.x, pc.x)));
+        const minY = Math.max(0, Math.floor(Math.min(pa.y, pb.y, pc.y))), maxY = Math.min(H - 1, Math.ceil(Math.max(pa.y, pb.y, pc.y)));
+        const area = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x);
+        if (Math.abs(area) < 1e-9) continue;
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            const px = x + 0.5, py = y + 0.5;
+            const w0 = ((pb.x - px) * (pc.y - py) - (pb.y - py) * (pc.x - px)) / area;
+            const w1 = ((pc.x - px) * (pa.y - py) - (pc.y - py) * (pa.x - px)) / area;
+            const w2 = 1 - w0 - w1;
+            if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+            const z = w0 * pa.z + w1 * pb.z + w2 * pc.z;
+            const o = y * W + x;
+            if (z >= zbuf[o]) continue;
+            zbuf[o] = z;
+            const r = (w0 * cA.r * s0 + w1 * cB.r * s1 + w2 * cC.r * s2) * mcol[0] + emissive[0];
+            const g = (w0 * cA.g * s0 + w1 * cB.g * s1 + w2 * cC.g * s2) * mcol[1] + emissive[1];
+            const b = (w0 * cA.b * s0 + w1 * cB.b * s1 + w2 * cC.b * s2) * mcol[2] + emissive[2];
+            rgb[o * 3] = Math.min(255, Math.sqrt(r) * 255);
+            rgb[o * 3 + 1] = Math.min(255, Math.sqrt(g) * 255);
+            rgb[o * 3 + 2] = Math.min(255, Math.sqrt(b) * 255);
+          }
         }
       }
     }

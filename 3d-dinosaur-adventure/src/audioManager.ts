@@ -4,7 +4,8 @@ export type SfxName =
   | 'footstep_wood' | 'footstep_grass' | 'footstep_stone' | 'impact' | 'wood_break' | 'debris' | 'mech_open' | 'mech_click'
   | 'hum' | 'beep' | 'beep_ok' | 'scan' | 'activate' | 'whoosh' | 'ui_click' | 'ui_hover' | 'tv_static' | 'news_sting'
   | 'sofa' | 'cloth' | 'dino_chirp' | 'dino_purr' | 'dino_hiss' | 'dino_roar' | 'dino_step' | 'dino_sniff' | 'wind_charge'
-  | 'summon' | 'card_slide' | 'pickup' | 'thud' | 'door' | 'gasp' | 'success' | 'glow_rise' | 'swell' | 'water_splash' | 'dino_call';
+  | 'summon' | 'card_slide' | 'pickup' | 'thud' | 'door' | 'gasp' | 'success' | 'glow_rise' | 'swell' | 'water_splash' | 'dino_call'
+  | 'engine_start' | 'engine_fade' | 'gavel' | 'jet_land' | 'paper';
 
 interface MoodDef {
   bpm: number; chords: number[][]; pad: number; cutoff: number; arp?: number[]; arpGain?: number; arpOct?: number;
@@ -18,6 +19,9 @@ const MOODS: Record<string, MoodDef> = {
   reveal: { bpm: 80, chords: [[50, 57, 62, 66], [45, 57, 61, 64], [47, 54, 62, 66], [43, 55, 59, 62]], pad: 0.8, cutoff: 3200, arp: [0, 2, 3, 2, 1, 2, 3, 2], arpGain: 0.2, arpOct: 12, drums: 2, bass: true, lead: true, padWave: 'sawtooth' },
   stranger: { bpm: 62, chords: [[45, 52, 57, 63], [43, 50, 57, 62], [41, 48, 55, 60], [40, 47, 54, 59]], pad: 0.45, cutoff: 900, arp: [0, 2, 1, 2], arpGain: 0.16, padWave: 'triangle' },
   adventure: { bpm: 108, chords: [[43, 50, 55, 59], [38, 50, 57, 62], [40, 52, 59, 64], [36, 48, 55, 60]], pad: 0.55, cutoff: 2600, arp: [0, 2, 3, 2, 1, 2, 3, 2], arpGain: 0.2, arpOct: 12, drums: 2, bass: true, lead: true, padWave: 'sawtooth' },
+  montage: { bpm: 92, chords: [[41, 48, 53, 57], [43, 50, 55, 59], [45, 52, 57, 60], [48, 55, 60, 64]], pad: 0.7, cutoff: 2400, arp: [0, 1, 2, 3, 2, 1, 2, 3], arpGain: 0.24, drums: 3, bass: true, lead: true, padWave: 'sawtooth' },
+  travel: { bpm: 84, chords: [[43, 50, 57, 62], [40, 48, 55, 60], [45, 52, 59, 64], [41, 48, 55, 62]], pad: 0.5, cutoff: 2000, arp: [0, 2, 3, 2, 1, 3, 2, 1], arpGain: 0.18, arpOct: 12, shimmer: true, bass: true },
+  wonder: { bpm: 72, chords: [[50, 57, 64, 69], [45, 57, 62, 66], [47, 54, 61, 66], [43, 55, 62, 67]], pad: 0.75, cutoff: 3400, arp: [0, 3, 2, 3, 1, 3, 2, 3], arpGain: 0.18, arpOct: 12, shimmer: true, lead: true },
 };
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -122,6 +126,11 @@ export class AudioManager {
       case 'dino_hiss': this.noise(0.7, 'bandpass', 4200, 0.35 * v, D, 3000, 0, 1.2, 0.08); break;
       case 'dino_roar': this.tone(150, 1.7, 'sawtooth', 0.38 * v, D, 60, 0, 0.12); this.tone(300, 1.5, 'square', 0.1 * v, D, 120, 0, 0.12); this.noise(1.7, 'bandpass', 900, 0.55 * v, D, 250, 0, 1.4, 0.1); break;
       case 'dino_call': this.tone(90, 2.2, 'sawtooth', 0.22 * v, D, 140, 0, 0.5); this.tone(180, 2.2, 'triangle', 0.1 * v, D, 250, 0, 0.5); break;
+      case 'engine_start': this.tone(38, 2.6, 'sawtooth', 0.22 * v, S, 62, 0, 0.9); this.noise(1.8, 'lowpass', 180, 0.14 * v, S, 80, 0, 0.6, 1.2); break;
+      case 'engine_fade': this.tone(62, 3.2, 'sawtooth', 0.18 * v, S, 30, 0, 1.2); this.noise(2.2, 'lowpass', 150, 0.1 * v, S, 60, 0, 0.5, 1.4); break;
+      case 'gavel': this.tone(180, 0.32, 'sine', 0.5 * v, S, 90); this.noise(0.12, 'bandpass', 1400, 0.3 * v, S); break;
+      case 'jet_land': this.noise(1.4, 'lowpass', 320, 0.5 * v, S, 120, 0, 0.7); this.tone(52, 1.8, 'sawtooth', 0.28 * v, S, 34); this.noise(0.7, 'highpass', 2600, 0.14 * v, S, undefined, 0.15); break;
+      case 'paper': this.noise(0.14, 'bandpass', 2600, 0.16 * v, S, 1600, 0, 0.8); break;
       case 'dino_step': this.tone(70, 0.18, 'sine', 0.5 * v, D, 38); this.noise(0.1, 'lowpass', 300, 0.2 * v, D); break;
       case 'dino_sniff': for (let i = 0; i < 3; i++) this.noise(0.14, 'bandpass', 1800, 0.22 * v, D, 2800, i * 0.22, 2, 0.04); break;
       case 'wind_charge': this.noise(1.4, 'bandpass', 400, 0.6 * v, S, 3200, 0, 1.2, 0.3); this.tone(220, 1.2, 'sawtooth', 0.1 * v, S, 660); break;
@@ -268,6 +277,19 @@ export class AudioManager {
       stops.push(this.loopNoise('highpass', 3500, 0.01, out, 0.5, 0.3, 0.5));
       schedule(() => bird(2200, 4200, 0.06), 0.8, 2.8);
       schedule(() => bird(1200, 1800, 0.05), 4, 9);
+    } else if (kind === 'conference') {
+      stops.push(this.loopNoise('lowpass', 320, 0.035, out, 0.5));
+      stops.push(this.loopNoise('bandpass', 1200, 0.008, out, 0.5, 0.18, 0.5));
+      const hum = c.createOscillator(); hum.frequency.value = 120; const hg = c.createGain(); hg.gain.value = 0.004; hum.connect(hg); hg.connect(out); hum.start(); stops.push(() => hum.stop());
+      schedule(() => this.noise(0.35, 'bandpass', 900, 0.012, out, 600), 4, 11);
+    } else if (kind === 'aircraft') {
+      stops.push(this.loopNoise('lowpass', 110, 0.16, out, 0.5, 0.09, 0.35));
+      stops.push(this.loopNoise('bandpass', 640, 0.05, out, 0.5, 0.12, 0.3));
+      stops.push(this.loopNoise('highpass', 3200, 0.012, out, 0.5, 0.22, 0.4));
+    } else if (kind === 'desert') {
+      stops.push(this.loopNoise('bandpass', 420, 0.1, out, 0.4, 0.11, 0.85));
+      stops.push(this.loopNoise('lowpass', 150, 0.08, out, 0.5, 0.06, 0.7));
+      schedule(() => this.noise(1.6, 'bandpass', 700, 0.035, out, 400, 0, 0.5, 1.4), 6, 14);
     } else {
       stops.push(this.loopNoise('bandpass', 700, 0.08, out, 0.4, 0.1, 0.7));
       stops.push(this.loopNoise('bandpass', 1400, 0.045, out, 0.5)); // water
